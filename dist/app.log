@@ -1,0 +1,20 @@
+[2026-02-09 10:34:49] sys.frozen: True
+sys.executable: C:\Users\111\Desktop\config\dist\文本自动替换工具.exe
+sys.argv[0]: C:\Users\111\Desktop\config\dist\文本自动替换工具.exe
+__file__: C:\Users\111\AppData\Local\Temp\_MEI269562\test_space.py
+最终APP_PATH: C:\Users\111\Desktop\config\dist\文本自动替换工具.exe
+APP_PATH exists: True
+[2026-02-09 10:34:49] [图标] 在当前目录找到 logo.jpg
+[2026-02-09 10:34:49] [图标] 成功加载 logo.jpg，大小: PyQt5.QtCore.QSize(1024, 1024)
+[2026-02-09 10:34:49] [托盘] 在当前目录找到 logo.jpg
+[2026-02-09 10:34:49] [托盘] 成功加载 logo.jpg，大小: PyQt5.QtCore.QSize(64, 64)
+[2026-02-09 10:34:49] [OK] OCR全局快捷键已设置: F2
+[2026-02-09 10:34:49] 监听器已启动，触发词列表: ['config', 'foreach', 'fori']
+[2026-02-09 10:34:54] 窗口已切换到: 855574
+[2026-02-09 10:34:56] 截图区域: (3025, 668) -> (3679, 709)
+[2026-02-09 10:34:56] 裁剪完成: 654x41
+[2026-02-09 10:34:56] 转换为PIL Image完成: (654, 41)
+[2026-02-09 10:34:56] 发送screenshot_taken信号
+[2026-02-09 10:34:56] on_screenshot_taken被调用，图片大小: (654, 41)
+[2026-02-09 10:34:56] OCR完成（后台线程模式）
+[2026-02-09 10:34:56] on_ocr_finished被调用，文字长度: 40
