@@ -31,6 +31,7 @@ APP_PATH = None  # 程序路径（exe或py文件）
 # 日志文件
 LOG_FILE = "app.log"
 
+
 def log(msg):
     """写入日志"""
     try:
@@ -38,6 +39,7 @@ def log(msg):
             f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {msg}\n")
     except:
         pass
+
 
 # OCR识别器（延迟加载）
 ocr_reader = None
@@ -139,18 +141,18 @@ finally:
             # 在exe中，sys.executable会导致exe重新启动
             # 改用直接调用python命令，或者使用当前进程的Python
             # 最安全的方法是直接在当前线程中执行，而不是启动子进程
-            
+
             # 但由于需要避免主线程阻塞，我们使用一个技巧：
             # 直接执行worker代码而不启动新进程
             import io
             from contextlib import redirect_stdout, redirect_stderr
-            
+
             # 创建临时文件保存worker代码
             import tempfile as tmp
             with tmp.NamedTemporaryFile(mode='w', suffix='.py', delete=False, encoding='utf-8') as f:
                 f.write(worker_code)
                 worker_script = f.name
-            
+
             try:
                 # 使用python -c 而不是 sys.executable
                 # 这样可以避免在exe中重新启动exe
@@ -198,12 +200,15 @@ finally:
 
 class OcrEditDialog(QDialog):
     """OCR结果可编辑弹窗：可修改文字，点击复制"""
+
     def __init__(self, text: str, parent=None):
         super().__init__(parent)
         self.setWindowTitle("OCR识别结果")
         self.resize(600, 300)
         self.setModal(True)
-        
+
+        # 置顶显示，避免主窗口隐藏后看不到
+        self.setWindowFlags(self.windowFlags() | Qt.WindowStaysOnTopHint)
         layout = QVBoxLayout(self)
         layout.setSpacing(10)
         layout.setContentsMargins(15, 15, 15, 15)
@@ -226,7 +231,7 @@ class OcrEditDialog(QDialog):
         # 按钮区域
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(10)
-        
+
         # 复制按钮
         copy_btn = QPushButton("复制")
         copy_btn_font = QFont()
@@ -238,9 +243,9 @@ class OcrEditDialog(QDialog):
         copy_btn.setStyleSheet("background-color: #4CAF50; color: white; border-radius: 3px;")
         copy_btn.clicked.connect(self.copy_and_close)
         btn_layout.addWidget(copy_btn)
-        
+
         btn_layout.addStretch()
-        
+
         # 取消按钮
         cancel_btn = QPushButton("取消")
         cancel_btn_font = QFont()
@@ -252,7 +257,7 @@ class OcrEditDialog(QDialog):
         cancel_btn.setStyleSheet("background-color: #f44336; color: white; border-radius: 3px;")
         cancel_btn.clicked.connect(self.reject)
         btn_layout.addWidget(cancel_btn)
-        
+
         layout.addLayout(btn_layout)
 
     def copy_and_close(self):
@@ -754,16 +759,16 @@ class SettingsDialog(QDialog):
                 else:
                     # Python脚本
                     app_path = os.path.abspath(__file__)
-                
+
                 app_path = os.path.abspath(app_path)
-                
+
                 if app_path.lower().endswith('.exe'):
                     # exe程序
                     cmd = f'"{app_path}"'
                 else:
                     # Python脚本
                     cmd = f'python "{app_path}"'
-                
+
                 winreg.SetValueEx(key, "TextReplacer", 0, winreg.REG_SZ, cmd)
                 self.autostart_enabled = True
                 self.autostart_btn.setText("禁用")
@@ -891,7 +896,7 @@ class TextReplacerApp(QMainWindow):
     # 定义信号
     ocr_finished_signal = pyqtSignal(str)
     ocr_error_signal = pyqtSignal(str)
-    
+
     def __init__(self):
         super().__init__()
         self.replacements = {}
@@ -903,11 +908,11 @@ class TextReplacerApp(QMainWindow):
         self.ocr_thread = None
         self.screenshot_widget = None
         self.ocr_hotkey_listener = None  # OCR全局热键监听器
-        
+
         # 连接信号
         self.ocr_finished_signal.connect(self.on_ocr_finished)
         self.ocr_error_signal.connect(self.on_ocr_error)
-        
+
         self.load_settings()
         self.init_ui()
         self.setup_tray()
@@ -993,7 +998,7 @@ class TextReplacerApp(QMainWindow):
         # 防止重复触发
         if hasattr(self, '_ocr_triggering') and self._ocr_triggering:
             return
-        
+
         self._ocr_triggering = True
         try:
             # 使用QTimer在主线程中执行
@@ -1061,10 +1066,7 @@ class TextReplacerApp(QMainWindow):
             self.screenshot_widget.screenshot_taken.connect(self.on_screenshot_taken)
             self.screenshot_widget.show()
 
-            # 如果之前窗口是可见的，在截图完成后恢复
-            if was_visible:
-                self.screenshot_widget.destroyed.connect(lambda: self.show())
-
+            # 不再自动恢复主窗口显示（只显示OCR结果窗口）
         except Exception as e:
             QMessageBox.critical(self, "错误", f"启动截图失败: {e}")
             if was_visible:
@@ -1077,12 +1079,15 @@ class TextReplacerApp(QMainWindow):
             # 显示处理中提示
             self.statusBar().showMessage("正在识别文字...")
 
+            # 截图后隐藏主窗口，仅显示OCR结果弹窗
+            self.hide()
+            QApplication.processEvents()
             # 在主线程把PIL图转成PNG字节（避免在线程里触发PIL native崩溃）
             from io import BytesIO
             bio = BytesIO()
             image.save(bio, format="PNG")
             png_bytes = bio.getvalue()
-            
+
             # 在后台线程执行OCR，不阻塞主线程
             def ocr_worker():
                 """后台线程中执行OCR"""
@@ -1109,24 +1114,16 @@ class TextReplacerApp(QMainWindow):
                 finally:
                     # 确保重置标志
                     self._ocr_triggering = False
-            
+
             # 启动后台线程（不使用daemon，确保程序不会提前退出）
             ocr_thread = threading.Thread(target=ocr_worker)
             ocr_thread.daemon = False
             ocr_thread.start()
-            
-            # 确保主窗口显示，不要让程序在后台运行
-            self.show()
-            self.activateWindow()
-            
         except Exception as e:
             log(f"启动OCR失败: {e}")
             import traceback
             traceback.print_exc()
             self.on_ocr_error(f"启动OCR失败: {e}")
-            # 确保窗口显示
-            self.show()
-            self.activateWindow()
             # 重置标志
             self._ocr_triggering = False
 
@@ -1134,11 +1131,11 @@ class TextReplacerApp(QMainWindow):
         """OCR识别完成：弹出可编辑文本框"""
         log(f"on_ocr_finished被调用，文字长度: {len(text)}")
         self.statusBar().showMessage("识别完成", 2000)
-        
+
         if not text:
             QMessageBox.warning(self, "提示", "未识别到文字")
             return
-        
+
         # 弹出可编辑对话框
         dlg = OcrEditDialog(text, parent=self)
         if dlg.exec_() == QDialog.Accepted:
@@ -1163,10 +1160,10 @@ class TextReplacerApp(QMainWindow):
     def set_window_icon(self):
         """设置窗口图标"""
         from PyQt5.QtGui import QPixmap, QPainter
-        
+
         # 尝试加载 logo.jpg
         logo_path = None
-        
+
         # 首先尝试在当前目录
         if os.path.exists("logo.jpg"):
             logo_path = "logo.jpg"
@@ -1183,7 +1180,7 @@ class TextReplacerApp(QMainWindow):
                 if os.path.exists(temp_logo):
                     logo_path = temp_logo
                     log(f"[图标] 在 PyInstaller 临时目录找到 logo.jpg: {logo_path}")
-        
+
         if logo_path and os.path.exists(logo_path):
             try:
                 pixmap = QPixmap(logo_path)
@@ -1197,7 +1194,7 @@ class TextReplacerApp(QMainWindow):
                 log(f"[图标] 加载 logo.jpg 失败: {e}")
         else:
             log(f"[图标] 未找到 logo.jpg")
-        
+
         # 如果加载失败，使用默认图标
         log(f"[图标] 使用默认图标")
         pixmap = QPixmap(64, 64)
@@ -1212,10 +1209,10 @@ class TextReplacerApp(QMainWindow):
     def set_tray_icon(self):
         """设置托盘图标"""
         from PyQt5.QtGui import QPixmap, QPainter
-        
+
         # 尝试加载 logo.jpg
         logo_path = None
-        
+
         # 首先尝试在当前目录
         if os.path.exists("logo.jpg"):
             logo_path = "logo.jpg"
@@ -1232,7 +1229,7 @@ class TextReplacerApp(QMainWindow):
                 if os.path.exists(temp_logo):
                     logo_path = temp_logo
                     log(f"[托盘] 在 PyInstaller 临时目录找到 logo.jpg: {logo_path}")
-        
+
         if logo_path and os.path.exists(logo_path):
             try:
                 pixmap = QPixmap(logo_path)
@@ -1248,7 +1245,7 @@ class TextReplacerApp(QMainWindow):
                 log(f"[托盘] 加载 logo.jpg 失败: {e}")
         else:
             log(f"[托盘] 未找到 logo.jpg")
-        
+
         # 如果加载失败，使用默认图标
         log(f"[托盘] 使用默认图标")
         pixmap = QPixmap(64, 64)
@@ -1298,9 +1295,9 @@ class TextReplacerApp(QMainWindow):
                 else:
                     # Python脚本
                     app_path = os.path.abspath(__file__)
-                
+
                 app_path = os.path.abspath(app_path)
-                
+
                 if app_path.lower().endswith('.exe'):
                     # exe程序
                     cmd = f'"{app_path}"'
@@ -1309,7 +1306,7 @@ class TextReplacerApp(QMainWindow):
                     # Python脚本
                     cmd = f'"{sys.executable}" "{app_path}"'
                     log(f"[开机自启] 设置Python脚本: {cmd}")
-                
+
                 winreg.SetValueEx(key, "TextReplacer", 0, winreg.REG_SZ, cmd)
                 log(f"[开机自启] 注册表已更新")
                 QMessageBox.information(self, "成功", f"已启用开机自启\n命令: {cmd}")
@@ -1354,7 +1351,7 @@ class TextReplacerApp(QMainWindow):
     def init_ui(self):
         self.setWindowTitle("文本自动替换工具")
         self.setGeometry(100, 100, 1200, 800)
-        
+
         # 设置窗口图标
         self.set_window_icon()
 
@@ -1749,27 +1746,28 @@ class TextReplacerApp(QMainWindow):
 if __name__ == '__main__':
     # 防止 PyInstaller 多进程问题
     import multiprocessing
+
     multiprocessing.freeze_support()
-    
+
     # 单实例检查 - 使用Windows互斥体
     import ctypes
-    
+
     # 创建唯一的互斥体名称
     MUTEX_NAME = "Global\\TextReplacer_SingleInstance_Mutex"
-    
+
     # 尝试创建互斥体
     try:
         # 使用ctypes调用Windows API创建互斥体
         kernel32 = ctypes.windll.kernel32
         handle = kernel32.CreateMutexW(None, False, MUTEX_NAME)
-        
+
         # 检查互斥体是否已存在
         if kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
             log("检测到程序已在运行，退出")
             sys.exit(0)
     except Exception as e:
         log(f"互斥体检查失败: {e}")
-    
+
     # 设置全局APP_PATH
     # 尝试多种方法获取exe路径
     debug_info = []
@@ -1777,7 +1775,7 @@ if __name__ == '__main__':
     debug_info.append(f"sys.executable: {sys.executable}")
     debug_info.append(f"sys.argv[0]: {sys.argv[0]}")
     debug_info.append(f"__file__: {__file__}")
-    
+
     if getattr(sys, 'frozen', False):
         # PyInstaller打包的exe
         # sys.executable 在PyInstaller中指向临时目录的python.exe
@@ -1786,7 +1784,7 @@ if __name__ == '__main__':
         exe_dir = os.path.dirname(sys.executable)
         exe_name = "文本自动替换工具.exe"
         APP_PATH = os.path.join(exe_dir, exe_name)
-        
+
         # 如果找不到，尝试从sys.argv[0]获取
         if not os.path.exists(APP_PATH):
             APP_PATH = os.path.abspath(sys.argv[0])
@@ -1805,21 +1803,23 @@ if __name__ == '__main__':
     else:
         # Python脚本
         APP_PATH = os.path.abspath(__file__)
-    
+
     APP_PATH = os.path.abspath(APP_PATH)
     debug_info.append(f"最终APP_PATH: {APP_PATH}")
     debug_info.append(f"APP_PATH exists: {os.path.exists(APP_PATH)}")
-    
+
     # 写入日志文件
     try:
         with open("debug.log", "w", encoding="utf-8") as f:
             f.write("\n".join(debug_info))
     except:
         pass
-    
+
     log("\n".join(debug_info))
-    
+
     app = QApplication(sys.argv)
+    # 主窗口隐藏时也不退出（托盘/快捷键仍可用）
+    app.setQuitOnLastWindowClosed(False)
     window = TextReplacerApp()
     window.show()
     sys.exit(app.exec_())
