@@ -964,13 +964,15 @@ class TextReplacerApp(QMainWindow):
 
             def on_press(key):
                 current_keys.add(key)
+                # 检查主键是否被按下
                 if main_key in current_keys:
-                    if not modifiers or any(m in current_keys for m in modifiers):
-                        if modifiers:
-                            has_modifier = any(m in current_keys for m in modifiers)
-                            if has_modifier:
-                                self.trigger_ocr_screenshot()
-                        else:
+                    # 如果没有修饰键，直接触发
+                    if not modifiers:
+                        self.trigger_ocr_screenshot()
+                    # 如果有修饰键，检查是否所有修饰键都被按下
+                    else:
+                        has_all_modifiers = any(m in current_keys for m in modifiers)
+                        if has_all_modifiers:
                             self.trigger_ocr_screenshot()
 
             def on_release(key):
