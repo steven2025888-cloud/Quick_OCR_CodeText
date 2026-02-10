@@ -81,3 +81,4 @@ error.log
 # 配置私密信息
 .env
 config_local.py
+settings.json
