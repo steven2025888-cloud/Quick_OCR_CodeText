@@ -901,7 +901,7 @@ class TextReplacerApp(QMainWindow):
         super().__init__()
         self.replacements = {}
         self.config_file = "replacements.json"
-        self.settings_file = "settings.json"
+        self.settings_file = "settings1.json"
         self.tab_spaces = 4
         self.ocr_shortcut = "Ctrl+Shift+A"  # 默认OCR快捷键
         self.listener_thread = None
