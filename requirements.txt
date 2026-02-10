@@ -3,3 +3,7 @@ PyQt5-sip==12.11.0
 pynput==1.7.6
 pyperclip==1.8.2
 Pillow>=10.0.0
+easyocr>=1.7.0
+alibabacloud-ocr-api20210707>=3.0.0
+alibabacloud-darabonba-stream>=0.0.1
+alibabacloud-tea-util>=0.3.0
